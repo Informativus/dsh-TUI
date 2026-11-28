@@ -1,6 +1,8 @@
 /** Backend-neutral transcript limits and text helpers shared by the projector,
  *  the fold pass and the local-output paths. */
 
+import { Buffer } from 'node:buffer'
+
 export const ARGS_PREVIEW_LIMIT = 160
 
 export const RESULT_PREVIEW_LIMIT = 240
@@ -18,9 +20,16 @@ export const LOCAL_OUTPUT_LIMIT = 240
  */
 export const MAX_ROWS = 600
 
+/** A retained preview must not pin the full input via a V8 substring, even
+ *  when trimming alone shortened it. UTF-16 preserves every JS code unit. */
+function ownedPreview(text: string, limit: number): string {
+  const value = text.length <= limit ? text : `${text.slice(0, limit)}…`
+  return Buffer.from(value, 'utf16le').toString('utf16le')
+}
+
 export function preview(text: string, limit: number): string {
   const flat = text.replace(/\s+/g, ' ').trim()
-  return flat.length <= limit ? flat : `${flat.slice(0, limit)}…`
+  return ownedPreview(flat, limit)
 }
 
 /**
@@ -32,7 +41,7 @@ export function previewIndented(text: string, limit: number): string {
   // A truly empty Text node measures as zero height; one no-break space keeps
   // the blank row the report asked for without painting anything.
   if (line === '') return '\u00a0'
-  return line.length <= limit ? line : `${line.slice(0, limit)}…`
+  return ownedPreview(line, limit)
 }
 
 /**
